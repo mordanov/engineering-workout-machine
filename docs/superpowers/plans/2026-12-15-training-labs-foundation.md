@@ -167,6 +167,7 @@ def demo() -> DemoResponse:
 ```text
 fastapi==0.121.3
 uvicorn[standard]==0.38.0
+pydantic==2.14.4
 httpx==0.28.1
 pytest==8.4.2
 ```
