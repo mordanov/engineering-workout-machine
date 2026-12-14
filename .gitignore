@@ -1,0 +1,8 @@
+asmt_ase/
+.superpowers/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+dist/
+.venv/
