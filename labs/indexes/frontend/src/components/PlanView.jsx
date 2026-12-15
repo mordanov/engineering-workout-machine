@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
+import BTreeAccess from "./BTreeAccess.jsx";
 
-export default function PlanView({ result, counterexample }) {
+export default function PlanView({ result, counterexample, columns }) {
   const heading = useRef(null);
   useEffect(() => {
     heading.current.focus();
@@ -34,6 +35,7 @@ export default function PlanView({ result, counterexample }) {
           </tbody>
         </table>
       </div>
+      <BTreeAccess columns={columns} planText={result.plan.join(" ")} />
       <aside>
         <h3>Counterexample</h3>
         <p>{counterexample}</p>

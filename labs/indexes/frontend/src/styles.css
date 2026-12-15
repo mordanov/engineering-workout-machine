@@ -78,6 +78,18 @@ aside { border-left: 4px solid #00695c; background: #e2f6f1; padding: 1rem; marg
 aside p { margin-bottom: 0; }
 footer { justify-content: space-between; }
 
+.btree-access { margin-top: 1.5rem; }
+.btree-path { display: flex; flex-direction: column; align-items: flex-start; gap: 0; max-width: 24rem; margin-top: 0.75rem; }
+.btree-step { display: flex; justify-content: space-between; align-items: center; gap: 1rem; width: 100%; padding: 0.5rem 0.75rem; border: 2px solid; border-radius: 0.4rem; }
+.btree-connector { padding: 0.1rem 0.75rem; opacity: 0.4; }
+.btree-step--equality { border-color: #00695c; background: #e2f6f1; }
+.btree-step--range { border-color: #c47900; background: #fff4e0; }
+.btree-step--filter { border-color: #728597; background: #f2f6f8; }
+.btree-step--none { border-color: #d1374a; background: #fdf2f4; }
+.btree-step--result { border-color: #4a5e6e; background: #e6edf2; }
+.btree-step-col { font: 0.9rem/1.6 ui-monospace, monospace; font-weight: 600; }
+.btree-step-mode { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.75; }
+
 @media (max-width: 42rem) {
   .observations { grid-template-columns: minmax(0, 1fr); }
   td { overflow-wrap: anywhere; }

@@ -62,6 +62,7 @@ test("runs the selected composite index and compares the plan with a prediction"
   const timings = page.getByRole("table", { name: "Sample timings" });
   await expect(timings.getByRole("cell")).toHaveText(observation.sample_ms.map(String));
   await expect(page.getByText(composite.counterexample)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "B-tree access" })).toBeVisible();
 
   await page.getByRole("button", { name: "Next scenario" }).click();
   await expect(scenario).toHaveValue(withRewrite.id);

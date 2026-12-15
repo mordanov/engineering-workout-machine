@@ -130,7 +130,7 @@ export default function App() {
         {runError && <p role="alert">Run failed: {runError}</p>}
       </section>
 
-      {result && <PlanView result={result} counterexample={scenario.counterexample} />}
+      {result && <PlanView result={result} counterexample={scenario.counterexample} columns={columns} />}
       <footer>
         <button type="button" onClick={() => reset(position)}>Reset</button>
         {scenarios.length > 1 && (
