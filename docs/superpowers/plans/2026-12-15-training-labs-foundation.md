@@ -122,6 +122,7 @@ Expected: FAIL during import because `app.main` does not exist.
 - Create: `labs/<lab>/backend/app/repository.py`
 - Create: `labs/<lab>/backend/app/main.py`
 - Create: `labs/<lab>/backend/requirements.txt`
+- Create: `labs/<lab>/backend/requirements-dev.txt`
 
 - [ ] **Step 1: Add the repository seam to each lab**
 
@@ -162,12 +163,18 @@ def demo() -> DemoResponse:
     return lessons.get_demo()
 ```
 
-- [ ] **Step 3: Create the backend dependency manifest**
+- [ ] **Step 3: Create the backend runtime and development dependency manifests**
 
+Runtime `labs/<lab>/backend/requirements.txt`:
 ```text
 fastapi==0.121.3
 uvicorn[standard]==0.38.0
 pydantic==2.14.4
+```
+
+Development `labs/<lab>/backend/requirements-dev.txt`:
+```text
+-r requirements.txt
 httpx==0.28.1
 pytest==8.4.2
 ```

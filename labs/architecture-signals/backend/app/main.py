@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 
 from app.repository import LessonRepository
 from app.schemas import DemoResponse, HealthResponse
@@ -17,3 +20,8 @@ def health() -> HealthResponse:
 @app.get("/api/demo", response_model=DemoResponse)
 def demo() -> DemoResponse:
     return lessons.get_demo()
+
+
+static = Path(__file__).parents[1] / "static"
+if static.exists():
+    app.mount("/", StaticFiles(directory=static, html=True), name="static")
