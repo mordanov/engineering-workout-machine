@@ -1,0 +1,18 @@
+{
+  "primary_source": {
+    "id": "dear-architects",
+    "name": "Dear Architects",
+    "home_url": "https://deararchitects.xyz/",
+    "archive_url": "https://deararchitects.xyz/archive",
+    "kind": "archive"
+  },
+  "allow_hosts": [
+    "deararchitects.xyz",
+    "www.deararchitects.xyz",
+    "preview.mailerlite.io"
+  ],
+  "connect_timeout_seconds": 5,
+  "read_timeout_seconds": 10,
+  "max_issues": 20,
+  "max_links_per_issue": 10
+}
