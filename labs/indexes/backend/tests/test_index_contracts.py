@@ -38,3 +38,9 @@ def test_scenario_request_accepts_samples_boundaries(samples):
 def test_scenario_request_rejects_out_of_bounds_samples(samples):
     with pytest.raises(ValidationError):
         ScenarioRunRequest(scenario_id="composite-order", samples=samples)
+
+
+@pytest.mark.parametrize("samples", [True, False, 1.0, "1"])
+def test_scenario_request_does_not_coerce_samples_to_integers(samples):
+    with pytest.raises(ValidationError):
+        ScenarioRunRequest(scenario_id="composite-order", samples=samples)

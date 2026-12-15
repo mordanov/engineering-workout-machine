@@ -9,7 +9,7 @@ class ScenarioRunRequest(BaseModel):
     scenario_id: str
     index: IndexChoice | None = None
     rewrite_id: str | None = None
-    samples: int = Field(default=5, ge=1, le=10)
+    samples: int = Field(default=5, strict=True, ge=1, le=10)
 
 
 class IndexObservation(BaseModel):
