@@ -27,6 +27,7 @@ from pydantic import BaseModel, HttpUrl
 class ArchitectureSignal(BaseModel):
     id: str
     issue_title: str | None
+    issue_url: HttpUrl
     title: str
     url: HttpUrl
     source: str
@@ -128,7 +129,7 @@ Expected: FAIL because `app.archive_adapter` does not exist.
 
 - [ ] **Step 3: Implement archive and issue parsing**
 
-`parse_archive` must collect only configured preview/archive links, resolve relatives, deduplicate, and preserve displayed issue title. `parse_issue` must normalize public title/link metadata into plain text and never save newsletter body HTML. It may retain external HTTPS resource links from a successfully fetched issue, but the lab must not issue HTTP requests to those resource hosts.
+`parse_archive` resolves and deduplicates allowlisted preview URLs, ignoring fragments, and preserves the displayed issue title. `parse_issue` stores the normalized preview URL in `issue_url` and each external HTTPS resource link in `url`. The URL pair identifies a signal even when a title changes. Never fetch the resource links or save newsletter body HTML.
 
 - [ ] **Step 4: Add a body-copy rejection test**
 
@@ -138,7 +139,7 @@ def test_issue_parser_does_not_persist_full_newsletter_body():
         '<article><p>subscriber prose</p>'
         '<a href="https://example.com">Useful public resource</a></article>'
     )
-    parsed = parse_issue(html, "Issue 315", max_links=10)
+    parsed = parse_issue(html, "Issue 315", "https://deararchitects.xyz/p/315", max_links=10)
     serialized = [item.model_dump_json() for item in parsed]
     assert parsed[0].url.host == "example.com"
     assert all("subscriber prose" not in value for value in serialized)
@@ -164,17 +165,20 @@ Expected: all archive and content-boundary tests pass.
 
 ```python
 def test_failed_dear_architects_refresh_preserves_last_issue(store):
-    store.replace_signals(["issue-315"])
-
-    store.mark_stale("dear-architects", "timeout")
-
-    assert store.list_signal_ids() == ["issue-315"]
+    cards = parse_issue(
+        '<a href="https://example.org/queues">Queues</a>',
+        "Issue 315", "https://deararchitects.xyz/p/315",
+        max_links=10, fetched_at="2026-12-15T01:00:00Z",
+    )
+    store.replace_signals(cards, observed_at="2026-12-15T01:00:00Z")
+    store.mark_stale("dear-architects", "timeout", observed_at="2026-12-15T02:00:00Z")
+    assert store.list_signals() == cards
     assert store.get_status("dear-architects").state == "stale"
 ```
 
 - [ ] **Step 2: Implement lab-local SQLite**
 
-Use a source status table plus normalized issue/link records. Replacing records occurs in one transaction after a complete successful parse. A failed fetch changes only source status.
+Write source status, replace signals, and read the resulting snapshot in one SQLite transaction. On partial success, keep cached cards only for failed or skipped `issue_url` values in the current archive, in archive order and with original fetch timestamps. A failed archive or no usable previews changes only source status.
 
 - [ ] **Step 3: Verify storage behavior**
 
@@ -220,9 +224,13 @@ Expected: all tests pass.
 
 - [ ] **Step 1: Add explicit endpoints**
 
+Stream only HTTPS archive and preview responses on configured hosts, without following redirects. Check status and HTML content type before reading. Enforce a 25-second shared deadline, checking before and after each chunk, with reads capped at one second and the remaining budget. Stop at 2 MiB per response. Retry once only for connect errors, timeouts, or HTTP 502–504. Limit each refresh to 20 issues and 10 links per issue, or lower configured limits. Count each failed or skipped preview as a warning.
+
 ```python
+from fastapi import HTTPException, Query
+
 from app.classification import compare_classification
-from app.signal_contracts import LearnerClassificationRequest
+from app.signal_contracts import LearnerClassificationRequest, RefreshResult
 from app.refresh import refresh_archive
 from app.store import SignalStore
 
@@ -230,7 +238,7 @@ store = SignalStore.from_environment()
 
 
 @app.get("/api/signals")
-def architecture_signals(topic: str | None = None):
+def architecture_signals(topic: str | None = Query(default=None, max_length=50)):
     return store.list_signals(topic=topic)
 
 
@@ -240,18 +248,21 @@ def architecture_refresh_status():
 
 
 @app.post("/api/refresh")
-def architecture_refresh():
+def architecture_refresh() -> RefreshResult:
     return refresh_archive(store)
 
 
 @app.post("/api/classifications")
 def classify(request: LearnerClassificationRequest):
-    return compare_classification(request.signal_id, request.classification)
+    signal = store.get_signal(request.signal_id)
+    if signal is None:
+        raise HTTPException(status_code=404, detail="Signal not found")
+    return compare_classification(signal.id, request.classification, signal.title)
 ```
 
 - [ ] **Step 2: Add API tests for public behavior**
 
-Verify that the refresh preserves cached issues on timeout, `topic` filters results, classification returns a disclaimer, and no endpoint returns subscriber-only body text.
+Verify that slow or oversized streams close promptly, partial refreshes match by preview URL even across title changes, `topic` filters results, classification uses the latest stored title and returns a disclaimer, and no endpoint returns subscriber-only body text.
 
 - [ ] **Step 3: Verify all backend tests**
 

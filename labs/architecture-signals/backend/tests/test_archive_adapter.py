@@ -32,6 +32,21 @@ def test_archive_keeps_unique_issue_previews_in_display_order(page, expected):
         assert [(str(issue.url), issue.title) for issue in issues] == expected[:limit]
 
 
+def test_archive_reads_visible_card_heading_without_title_attribute_or_surrounding_prose():
+    html = (
+        f'<a class="newsletter-card" href="{PREVIEW}">'
+        '<div class="newsletter-body"><div class="newsletter-content">'
+        '<h4>Issue 315: <em>Queues</em> &amp; limits</h4><p>Subscriber-only prose</p>'
+        '</div></div></a>'
+        '<a class="newsletter-card" href="https://deararchitects.xyz/p/hidden">'
+        '<div class="newsletter-body" hidden><div class="newsletter-content">'
+        '<h4>Hidden heading</h4></div></div></a>'
+    )
+    issues = parse_archive(html, HOME + "archive", HOSTS, 20)
+    assert [issue.title for issue in issues] == ["Issue 315: Queues & limits"]
+    assert parse_issue(html, "Issue 315", PREVIEW, max_links=10) == []
+
+
 def test_issue_and_resource_titles_never_include_surrounding_prose():
     html = (
         '<a href="https://deararchitects.xyz/p/one"><h2>Title</h2><div>Subscriber prose</div></a>'
@@ -43,7 +58,7 @@ def test_issue_and_resource_titles_never_include_surrounding_prose():
         '<a href="https://deararchitects.xyz/p/six"><p>Subscriber prose</p></a>'
     )
     issues = parse_archive(html, HOME, HOSTS, 10)
-    resources = parse_issue(html, "Issue 315", max_links=10)
+    resources = parse_issue(html, "Issue 315", PREVIEW, max_links=10)
     assert [issue.title for issue in issues] == ["Title", "Public title", "First"]
     assert [item.title for item in resources] == ["Title", "Public title", "First"]
 
@@ -54,7 +69,7 @@ def test_plain_resource_links_use_only_direct_text_nodes():
         '<a href="https://example.org">Another <div>Subscriber prose</div> resource'
         '<p>Subscriber prose</p><!-- private comment --></a>'
     )
-    resources = parse_issue(html, "Issue 315", max_links=10)
+    resources = parse_issue(html, "Issue 315", PREVIEW, max_links=10)
     assert [(item.url.host, item.title) for item in resources] == [
         ("example.com", "Useful public resource"), ("example.org", "Another resource"),
     ]
@@ -65,7 +80,7 @@ def test_nested_strong_in_paragraph_is_not_a_resource_title():
         '<a href="https://example.com">Useful public resource'
         '<p><strong>Subscriber-only prose.</strong></p></a>'
     )
-    items = parse_issue(html, "Issue 315", max_links=10)
+    items = parse_issue(html, "Issue 315", PREVIEW, max_links=10)
     assert [item.title for item in items] == ["Useful public resource"]
     assert "Subscriber-only prose." not in items[0].model_dump_json()
 
@@ -85,7 +100,7 @@ def test_only_visible_inline_text_contributes_to_link_titles():
     )
     expected = ["Useful public resource", "Better queues"]
     assert [item.title for item in parse_archive(html, HOME, HOSTS, 10)] == expected
-    assert [item.title for item in parse_issue(html, "Issue 315", max_links=10)] == expected
+    assert [item.title for item in parse_issue(html, "Issue 315", PREVIEW, max_links=10)] == expected
 
 
 def test_nested_anchors_are_skipped_without_losing_the_next_resource():
@@ -96,7 +111,7 @@ def test_nested_anchors_are_skipped_without_losing_the_next_resource():
         '<a href="https://deararchitects.xyz/p/valid">Visible <em>resource</em></a>'
     )
     assert [item.title for item in parse_archive(html, HOME, HOSTS, 10)] == ["Visible resource"]
-    assert [item.title for item in parse_issue(html, "Issue 315", max_links=10)] == ["Visible resource"]
+    assert [item.title for item in parse_issue(html, "Issue 315", PREVIEW, max_links=10)] == ["Visible resource"]
 
 
 @pytest.mark.parametrize("leading", [
@@ -114,7 +129,7 @@ def test_issue_uses_the_first_visible_article(leading):
         '<article><a href="https://example.org/visible">Visible</a></article>'
         '<article><a href="https://example.org/next">Later article</a></article>'
     )
-    assert [item.title for item in parse_issue(html, "Issue 315", max_links=10)] == ["Visible"]
+    assert [item.title for item in parse_issue(html, "Issue 315", PREVIEW, max_links=10)] == ["Visible"]
 
 
 def test_no_visible_article_falls_back_to_bounded_visible_document_links():
@@ -125,7 +140,7 @@ def test_no_visible_article_falls_back_to_bounded_visible_document_links():
         '<a href="https://example.org/first">First</a>'
         '<a href="https://example.org/second">Second</a>'
     )
-    assert [item.title for item in parse_issue(html, "Issue 315", max_links=1)] == ["First"]
+    assert [item.title for item in parse_issue(html, "Issue 315", PREVIEW, max_links=1)] == ["First"]
 
 
 @pytest.mark.parametrize("level", ["h4", "h5", "h6"])
@@ -135,7 +150,7 @@ def test_direct_card_heading_takes_priority_over_plain_text(level):
         f'<{level}>Issue 315</{level}><p>Subscriber prose</p></a>'
     )
     assert [item.title for item in parse_archive(html, HOME, HOSTS, 1)] == ["Issue 315"]
-    assert [item.title for item in parse_issue(html, "Issue 315", max_links=1)] == ["Issue 315"]
+    assert [item.title for item in parse_issue(html, "Issue 315", PREVIEW, max_links=1)] == ["Issue 315"]
 
 
 @pytest.mark.parametrize("base", ["http://deararchitects.xyz/", "https://other.example/", "https://["])
@@ -166,13 +181,14 @@ def test_malformed_or_unapproved_previews_do_not_use_the_issue_budget():
 
 def test_preview_retains_only_linked_titles_and_original_https_metadata():
     html = (FIXTURES / "dear-architects-issue.html").read_text()
-    items = parse_issue(html, " Issue  315 ", max_links=2, fetched_at=FETCHED)
+    items = parse_issue(html, " Issue  315 ", PREVIEW + "#first", max_links=2, fetched_at=FETCHED)
     assert [(item.title, str(item.url)) for item in items] == [
         ("Bounded queues & limits", "https://example.org/queues"),
         ("Cache budgets", "https://journal.example/cache?q=1&lang=en"),
     ]
     for item in items:
         assert item.issue_title == "Issue 315"
+        assert str(item.issue_url) == PREVIEW
         assert item.source == "Dear Architects"
         assert item.fetched_at == FETCHED
         assert item.published_at is None
@@ -181,7 +197,7 @@ def test_preview_retains_only_linked_titles_and_original_https_metadata():
         serialized = item.model_dump_json()
         assert "Subscriber-only" not in serialized
         assert ArchitectureSignal.model_validate_json(serialized) == item
-    again = parse_issue(html, "Issue 315", max_links=2)
+    again = parse_issue(html, "Renamed issue", PREVIEW, max_links=2)
     assert [item.id for item in items] == [item.id for item in again]
     assert len({item.id for item in items}) == 2
 
@@ -195,7 +211,7 @@ def test_issue_parser_does_not_persist_newsletter_body_or_navigation():
         '<a href="https://example.com"><strong>Useful public resource</strong></a></article>'
         '<footer><a href="https://example.com/out" title="Unsubscribe">Unsubscribe</a></footer>'
     )
-    parsed = parse_issue(html, "Issue 315", max_links=10)
+    parsed = parse_issue(html, "Issue 315", PREVIEW, max_links=10)
     assert [(item.url.host, item.title) for item in parsed] == [
         ("example.com", "Useful public resource")
     ]
@@ -207,7 +223,7 @@ def test_preview_missing_resource_headings_is_not_mistaken_for_a_valid_issue():
         '<table><tr><td><a href="https://deararchitects.xyz/archive">Archive</a></td></tr>'
         '<tr><td><a href="https://example.org/preferences">Unsubscribe</a></td></tr></table>'
     )
-    assert parse_issue(html, "Incomplete", max_links=10) == []
+    assert parse_issue(html, "Incomplete", PREVIEW, max_links=10) == []
 
 
 def test_issue_skips_unsafe_and_unusable_links_before_limiting():
@@ -221,6 +237,6 @@ def test_issue_skips_unsafe_and_unusable_links_before_limiting():
     html += '<a href="https://example.org/empty"><img alt="logo"></a>'
     html += '<a href="https://example.org/first" title="First"></a>'
     html += '<a href="https://example.org/next" title="Next"></a>'
-    assert parse_issue(html, None, max_links=0) == []
-    items = parse_issue(html, None, max_links=1)
+    assert parse_issue(html, None, PREVIEW, max_links=0) == []
+    items = parse_issue(html, None, PREVIEW, max_links=1)
     assert [str(item.url) for item in items] == ["https://example.org/first"]

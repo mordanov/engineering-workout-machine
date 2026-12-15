@@ -12,6 +12,7 @@ from app.store import SignalStore
 
 
 SOURCE = "dear-architects"
+PREVIEW = "https://deararchitects.xyz/p/315"
 FETCHED = "2026-12-15T01:00:00Z"
 FAILED = "2026-12-15T02:00:00Z"
 RECOVERED = "2026-12-15T03:00:00Z"
@@ -19,7 +20,7 @@ RECOVERED = "2026-12-15T03:00:00Z"
 
 def signal(name, fetched_at=FETCHED):
     html = f'<a href="https://example.org/{name}"><h2>{name}</h2></a>'
-    return parse_issue(html, "Issue 315", max_links=1, fetched_at=fetched_at)[0]
+    return parse_issue(html, "Issue 315", PREVIEW, max_links=1, fetched_at=fetched_at)[0]
 
 
 def test_failed_refresh_preserves_last_issue_until_recovery(tmp_path, monkeypatch):
@@ -54,18 +55,34 @@ def test_duplicate_urls_and_exact_topic_filter(tmp_path):
     assert store.list_signals(topic="platforms") == []
 
 
+def test_snapshot_pairs_source_status_with_its_cached_signals(tmp_path):
+    store = SignalStore(tmp_path / "signals.db")
+    cached = signal("old")
+    store.replace_signals([cached])
+    other = signal("other", RECOVERED).model_copy(update={"source": "Other"})
+    store.replace_signals([other], source="other")
+    store.record_source_failure(SOURCE, "issue failure", observed_at=FAILED, warning_count=3)
+
+    snapshot = store.snapshot(SOURCE)
+    assert snapshot.status == SourceStatus(
+        state="stale", fetched_at=FETCHED, error="issue failure", warning_count=3,
+    )
+    assert snapshot.signals == [cached]
+    assert store.snapshot("other").signals == [other]
+
+
 def test_repeated_resource_keeps_each_issue_and_position_after_reopen(tmp_path):
     path = tmp_path / "signals.db"
     a = '<a href="https://example.org/a"><h2>A</h2></a>'
     b = '<a href="https://example.org/b"><h2>B</h2></a>'
-    current = parse_issue(a + b, "Issue 315", max_links=10, fetched_at=FETCHED)
-    previous = parse_issue(a, "Issue 314", max_links=10, fetched_at=FETCHED)
+    current = parse_issue(a + b, "Updates", PREVIEW, max_links=10, fetched_at=FETCHED)
+    previous = parse_issue(a, "Updates", "https://deararchitects.xyz/p/314", max_links=10, fetched_at=FETCHED)
     assert current[0].id != previous[0].id
 
     SignalStore(path).replace_signals(current + previous)
     stored = SignalStore(path).list_signals()
-    assert [(item.issue_title, item.title) for item in stored] == [
-        ("Issue 315", "A"), ("Issue 315", "B"), ("Issue 314", "A")
+    assert [(item.issue_url.path, item.title) for item in stored] == [
+        ("/p/315", "A"), ("/p/315", "B"), ("/p/314", "A")
     ]
     assert stored == current + previous
 
@@ -77,6 +94,7 @@ def test_repeated_resource_keeps_each_issue_and_position_after_reopen(tmp_path):
     [signal("other").model_copy(update={"source": "Other"})],
     [signal("bad").model_copy(update={"published_at": "invalid"})],
     [signal("bad").model_copy(update={"url": HttpUrl("http://example.org/")})],
+    [signal("bad").model_copy(update={"issue_url": HttpUrl("http://deararchitects.xyz/p/315")})],
     [signal("bad").model_copy(update={"url": HttpUrl("https://example.org/" + "é" * 500)})],
 ])
 def test_invalid_batch_does_not_discard_cached_signals(tmp_path, batch):

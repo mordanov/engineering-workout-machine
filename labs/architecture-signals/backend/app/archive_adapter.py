@@ -61,7 +61,7 @@ def _eligible(node: Tag) -> bool:
     )
 
 
-def _linked_title(link: Tag) -> str | None:
+def _linked_title(link: Tag, *, archive: bool = False) -> str | None:
     if not _eligible(link) or link.find("a"):
         return None
     text = link.get("title", "").strip()
@@ -69,6 +69,10 @@ def _linked_title(link: Tag) -> str | None:
         semantic = ("h1", "h2", "h3", "h4", "h5", "h6", "strong")
         headings = link.find_all(semantic, recursive=False)
         node = next((heading for heading in headings if not _hidden(heading)), None)
+        if node is None and archive and "newsletter-card" in link.get("class", []):
+            node = link.select_one(":scope > .newsletter-body > .newsletter-content > h4")
+            if node and (_hidden(node) or any(_hidden(parent) for parent in node.parents)):
+                return None
         if node is None and link.find_parent("table") and not link.find_parent(semantic):
             # MailerLite's unheaded table links are navigation, not resource titles.
             return None
@@ -94,7 +98,7 @@ def parse_archive(
         path = (url.path or "").rstrip("/")
         if not path.startswith(("/preview/", "/archive/", "/p/", "/issue/", "/issues/")):
             continue
-        title = _linked_title(link)
+        title = _linked_title(link, archive=True)
         if not title:
             continue
         issues.append(IssuePreview(title=title, url=url))
@@ -103,8 +107,12 @@ def parse_archive(
 
 
 def parse_issue(
-    html: str, issue_title: str | None, *, max_links: int, fetched_at: str | None = None,
+    html: str, issue_title: str | None, issue_url: str | HttpUrl, *,
+    max_links: int, fetched_at: str | None = None,
 ) -> list[ArchitectureSignal]:
+    preview = _https_url(str(issue_url))
+    if not preview or preview.port != 443:
+        raise ValueError("Expected an HTTPS issue preview URL")
     soup = BeautifulSoup(html, "html.parser")
     content = soup.find(lambda tag: tag.name == "article" and _eligible(tag)) or soup
     fetched_at = fetched_at or datetime.now(UTC).isoformat()
@@ -118,10 +126,11 @@ def parse_issue(
         title = _linked_title(link)
         if not url or url in seen or not title:
             continue
-        identity = f"{issue_title or ''}\n{url}".encode()
+        identity = f"{preview}\n{url}".encode()
         signals.append(ArchitectureSignal(
             id="dear-architects-" + sha256(identity).hexdigest(),
             issue_title=issue_title,
+            issue_url=preview,
             title=title,
             url=url,
             source="Dear Architects",

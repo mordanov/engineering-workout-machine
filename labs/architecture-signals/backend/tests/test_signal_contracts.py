@@ -16,6 +16,7 @@ def valid_signal_payload():
     return {
         "id": "dear-architects-315",
         "issue_title": "Issue 315",
+        "issue_url": "https://preview.mailerlite.io/preview/123/emails/315",
         "title": "From microservices to AI agents",
         "url": "https://deararchitects.xyz/p/from-microservices-to-ai-agents",
         "source": "Dear Architects",
@@ -32,9 +33,11 @@ def test_architecture_signal_accepts_valid_public_https_url():
     signal = ArchitectureSignal(**payload)
 
     assert str(signal.url) == payload["url"]
+    assert str(signal.issue_url) == payload["issue_url"]
     assert set(ArchitectureSignal.model_fields) == {
         "id",
         "issue_title",
+        "issue_url",
         "title",
         "url",
         "source",
@@ -45,6 +48,7 @@ def test_architecture_signal_accepts_valid_public_https_url():
     }
 
 
+@pytest.mark.parametrize("field", ["url", "issue_url"])
 @pytest.mark.parametrize(
     "url",
     [
@@ -54,9 +58,9 @@ def test_architecture_signal_accepts_valid_public_https_url():
         "javascript:alert(1)",
     ],
 )
-def test_architecture_signal_rejects_invalid_urls(url):
+def test_architecture_signal_rejects_invalid_urls(field, url):
     payload = valid_signal_payload()
-    payload["url"] = url
+    payload[field] = url
 
     with pytest.raises(ValidationError):
         ArchitectureSignal(**payload)
@@ -120,6 +124,7 @@ def test_learner_classification_result_rejects_invalid_reference_classification(
     [
         "id",
         "issue_title",
+        "issue_url",
         "title",
         "url",
         "source",
