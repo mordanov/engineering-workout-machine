@@ -1,47 +1,56 @@
 import { useEffect, useState } from "react";
+import { getScenarios } from "./api.js";
+import DecisionCanvas from "./components/DecisionCanvas.jsx";
+import "./styles.css";
 
 export default function App() {
-  const [lesson, setLesson] = useState(null);
+  const [catalog, setCatalog] = useState(null);
+  const [selected, setSelected] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-
-    fetch("./api/demo", { signal: controller.signal })
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
+    getScenarios(controller.signal)
+      .then((scenarios) => {
+        if (controller.signal.aborted) return;
+        if (!scenarios.length) throw new Error("No scenarios available.");
+        setCatalog(scenarios);
       })
-      .then(setLesson)
       .catch((cause) => {
-        if (controller.signal.aborted || cause?.name === "AbortError") return;
-        setError(cause.message);
+        if (!controller.signal.aborted) setError(cause.message);
       });
-
     return () => controller.abort();
   }, []);
 
-  if (error) {
-    return (
-      <main>
-        <p role="alert">Lab unavailable: {error}</p>
-      </main>
-    );
-  }
-  if (!lesson) {
-    return (
-      <main>
-        <p role="status" aria-live="polite">
-          Loading AI Architecture Faculty…
-        </p>
-      </main>
-    );
-  }
+  const scenario = catalog?.find(({ id }) => id === selected) ?? catalog?.[0];
 
   return (
     <main>
-      <h1>{lesson.title}</h1>
-      <p>{lesson.id} lab ready</p>
+      <header>
+        <span className="eyebrow">Decision canvas</span>
+        <h1>AI Architecture Faculty</h1>
+      </header>
+      {error && <p role="alert">Lab unavailable: {error}</p>}
+      {!catalog && !error && <p role="status">Loading scenarios…</p>}
+      {scenario && (
+        <>
+          <section className="brief panel" aria-label="Scenario brief">
+            <label>
+              Scenario
+              <select value={scenario.id} onChange={(event) => setSelected(event.target.value)}>
+                {catalog.map(({ id }) => (
+                  <option key={id} value={id}>{id.replaceAll("-", " ").replace("mvp", "MVP")}</option>
+                ))}
+              </select>
+            </label>
+            <div>
+              <h2>{scenario.objective}</h2>
+              <p>{scenario.context}</p>
+            </div>
+          </section>
+          <DecisionCanvas key={scenario.id} scenario={scenario} />
+        </>
+      )}
     </main>
   );
 }
