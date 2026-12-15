@@ -21,7 +21,7 @@
 ```python
 from typing import Literal
 
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl
 
 
 class Signal(BaseModel):
@@ -41,6 +41,7 @@ class SourceStatus(BaseModel):
     state: Literal["fresh", "stale", "unavailable"]
     fetched_at: str | None
     error: str | None = None
+    warning_count: int = Field(default=0, ge=0)
 
 
 class RefreshResult(BaseModel):
@@ -205,7 +206,7 @@ def refresh():
 
 - [ ] **Step 2: Add bounded HTTP retrieval**
 
-Use `httpx.Client(follow_redirects=False, timeout=Timeout(...))` and reject redirects to hosts not in the configured allowlist. Treat malformed one-item data as a warning and a whole-page transport/parse failure as a failed source refresh.
+Use `httpx.Client(follow_redirects=False, timeout=Timeout(...))` and reject every redirect. Retry once with the same timeout only for `ConnectError`, `TimeoutException`, or HTTP 502/503/504. Count malformed items in `SourceStatus.warning_count` for the last successful fetch. A whole-page transport or parse failure preserves that fetch and its warnings.
 
 - [ ] **Step 3: Verify API behavior with a mocked transport**
 

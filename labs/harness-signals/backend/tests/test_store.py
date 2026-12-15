@@ -34,7 +34,8 @@ def test_partial_failure_persists_cached_data_and_last_success_until_recovery(tm
     store = SignalStore.from_environment()
     old = signal("old")
     other = signal("old", source="other")
-    store.replace_source("harness", [old])
+    store.replace_source("harness", [old], warning_count=2)
+    assert SignalStore(path).get_source("harness").warning_count == 2
     store.replace_source("other", [other])
     store.record_source_failure("harness", SourceStatus(
         source="harness", state="stale", fetched_at=None, error="timeout",
@@ -45,7 +46,7 @@ def test_partial_failure_persists_cached_data_and_last_success_until_recovery(tm
     reopened = SignalStore(path)
     assert reopened.list_signals() == [old, other]
     assert reopened.list_source_statuses() == [
-        SourceStatus(source="harness", state="stale", fetched_at=FETCHED, error="timeout"),
+        SourceStatus(source="harness", state="stale", fetched_at=FETCHED, error="timeout", warning_count=2),
         unavailable,
         SourceStatus(source="other", state="fresh", fetched_at=FETCHED),
     ]

@@ -50,7 +50,7 @@ class SignalStore:
             db.execute("BEGIN IMMEDIATE")
             yield db
 
-    def replace_source(self, source: str, signals: list[Signal]) -> None:
+    def replace_source(self, source: str, signals: list[Signal], *, warning_count: int = 0) -> None:
         if not signals:
             raise ValueError("Cannot replace a source with an empty result")
         fetched_at = signals[0].fetched_at
@@ -65,7 +65,7 @@ class SignalStore:
             Signal.model_validate_json(data)
             rows.append((source, str(signal.url), data))
 
-        status = SourceStatus(source=source, state="fresh", fetched_at=fetched_at)
+        status = SourceStatus(source=source, state="fresh", fetched_at=fetched_at, warning_count=warning_count)
         with self._writer(source) as db:
             _, previous = self._read_status(db, source)
             if previous and fetched < parse_timestamp(previous):
@@ -99,6 +99,7 @@ class SignalStore:
             failure = SourceStatus(
                 source=source, state="stale" if last_fetch else "unavailable",
                 fetched_at=last_fetch, error=status.error,
+                warning_count=previous.warning_count if previous else 0,
             )
             self._save_status(db, failure, observed_at or last_update)
 
@@ -122,16 +123,30 @@ class SignalStore:
             status, _ = self._read_status(db, source)
             return status
 
+    @staticmethod
+    def _read_source_statuses(db: sqlite3.Connection) -> list[SourceStatus]:
+        rows = db.execute("SELECT data FROM source_status ORDER BY source")
+        return [SourceStatus.model_validate_json(row[0]) for row in rows]
+
+    @staticmethod
+    def _read_signals(db: sqlite3.Connection, topic: str | None = None) -> list[Signal]:
+        rows = db.execute("""
+            SELECT data FROM signals
+            WHERE ? IS NULL OR ? IN (SELECT value FROM json_each(data, '$.topics'))
+            ORDER BY rowid
+        """, (topic, topic))
+        return [Signal.model_validate_json(row[0]) for row in rows]
+
+    def snapshot(self) -> tuple[list[Signal], list[SourceStatus]]:
+        with self._connection() as db:
+            # sqlite3 does not implicitly start a transaction for SELECT statements.
+            db.execute("BEGIN")
+            return self._read_signals(db), self._read_source_statuses(db)
+
     def list_source_statuses(self) -> list[SourceStatus]:
         with self._connection() as db:
-            rows = db.execute("SELECT data FROM source_status ORDER BY source")
-            return [SourceStatus.model_validate_json(row[0]) for row in rows]
+            return self._read_source_statuses(db)
 
     def list_signals(self, topic: str | None = None) -> list[Signal]:
         with self._connection() as db:
-            rows = db.execute("""
-                SELECT data FROM signals
-                WHERE ? IS NULL OR ? IN (SELECT value FROM json_each(data, '$.topics'))
-                ORDER BY rowid
-            """, (topic, topic))
-            return [Signal.model_validate_json(row[0]) for row in rows]
+            return self._read_signals(db, topic)

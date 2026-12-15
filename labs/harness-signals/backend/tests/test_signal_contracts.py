@@ -58,6 +58,12 @@ def test_source_status_accepts_documented_states(state):
 
     assert status.state == state
     assert status.error is None
+    assert status.warning_count == 0
+
+
+def test_source_status_rejects_negative_warning_count():
+    with pytest.raises(ValidationError, match="warning_count"):
+        SourceStatus(source="harness", state="fresh", fetched_at=None, warning_count=-1)
 
 
 def test_source_status_rejects_unknown_state():

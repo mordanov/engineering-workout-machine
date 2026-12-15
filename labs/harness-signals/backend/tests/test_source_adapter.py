@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 from app.signal_contracts import Signal
-from app.source_adapter import parse_html_links
+from app.source_adapter import parse_html_links, parse_html_links_with_warnings
 
 
 SOURCE = "Learn Harness Engineering"
@@ -37,6 +37,25 @@ def test_parser_emits_only_allowed_plain_text_links():
     assert second.title == second.excerpt == "Debugging & observability"
     assert "observability" in second.topics
     assert first.id != second.id
+
+
+def test_warning_count_distinguishes_malformed_items_from_filtered_links():
+    html = """
+        <a href="/one">One</a>
+        <a href="https://[invalid">Broken</a>
+        <a href="/no-title"> </a>
+        <a href="/one#other">Duplicate</a>
+        <a href="#local">Navigation</a>
+        <a href="https://elsewhere.example/">External</a>
+        <a href="mailto:editor@example.com">Email</a>
+        <a href="/two">Two</a>
+    """
+    signals, warnings = parse_html_links_with_warnings(
+        html, source=SOURCE, base_url=BASE, allowed_hosts={"walkinglabs.github.io"}, fetched_at=FETCHED,
+    )
+    assert warnings == 2
+    assert signals == parse(html)
+    assert [item.title for item in signals] == ["One", "Two"]
 
 
 @pytest.mark.parametrize("href", [
