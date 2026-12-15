@@ -8,11 +8,15 @@ docker compose up --build
 
 Open [http://localhost:8080](http://localhost:8080).
 
-While Compose is running, open a second terminal in the project directory and run the public-route smoke suite:
+The launcher starts independently. If a lab is unavailable, its UI and API return a plain-text `503` naming the lab. Other labs and the launcher remain accessible.
+
+Once all services are healthy, run the public-route smoke suite in a second terminal:
 
 ```bash
 ./scripts/smoke-suite.sh
 ```
+
+With the stack down, run `./scripts/test-gateway-isolation.sh` to check the launcher with no labs, verify Index Lab works while Cache Lab is unavailable, then start the remaining labs and run the smoke suite. The script runs `docker compose down` on exit, preserving named volumes.
 
 ## Labs
 
