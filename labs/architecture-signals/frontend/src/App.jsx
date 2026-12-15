@@ -60,6 +60,7 @@ export default function App() {
   return (
     <main>
       <header>
+        <a href="../">← All labs</a>
         <h1>AI &amp; Software Architecture Signals</h1>
         <p>Explore a resource, classify its title, then compare your choice with a reference.</p>
       </header>

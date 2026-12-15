@@ -82,6 +82,7 @@ export default function App() {
   return (
     <main>
       <header>
+        <a href="../">← All labs</a>
         <h1>Index Lab</h1>
         <p>Predict how SQLite will find the rows, then compare your prediction with the query plan.</p>
       </header>
@@ -92,7 +93,10 @@ export default function App() {
           onChange={(event) => reset(event.target.selectedIndex)}>
           {scenarios.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
         </select>
-        <p>{scenario.objective}</p>
+        <div>
+          <strong>Scenario {position + 1} of {scenarios.length}</strong>
+          <p>{scenario.objective}</p>
+        </div>
         <form onSubmit={run} onChange={clearObservation}>
           <fieldset disabled={running}>
             <legend>Index columns</legend>

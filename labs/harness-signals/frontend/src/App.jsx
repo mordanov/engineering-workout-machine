@@ -78,6 +78,7 @@ export default function App() {
   return (
     <main>
       <header>
+        <a href="../">← All labs</a>
         <h1>Harness Engineering Signals</h1>
         <button disabled={refreshing} onClick={refresh}>
           {refreshing ? "Refreshing…" : "Refresh signals"}

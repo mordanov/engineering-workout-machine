@@ -23,10 +23,12 @@ export default function App() {
   }, []);
 
   const scenario = catalog?.find(({ id }) => id === selected) ?? catalog?.[0];
+  const position = catalog ? catalog.findIndex(({ id }) => id === scenario?.id) : -1;
 
   return (
     <main>
       <header>
+        <a href="../">← All labs</a>
         <span className="eyebrow">Decision canvas</span>
         <h1>AI Architecture Faculty</h1>
       </header>
@@ -44,6 +46,7 @@ export default function App() {
               </select>
             </label>
             <div>
+              <strong>Scenario {position + 1} of {catalog.length}</strong>
               <h2>{scenario.objective}</h2>
               <p>{scenario.context}</p>
             </div>
