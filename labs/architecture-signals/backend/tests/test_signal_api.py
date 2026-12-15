@@ -408,6 +408,23 @@ def test_classification_uses_latest_stored_title_not_request_or_id(api, store):
     assert REFERENCE_DISCLAIMER in result["explanation"]
 
 
+def test_classification_checks_expected_title_only_when_supplied(api, store):
+    def respond(request):
+        return html(ARCHIVE_HTML if str(request.url) == ARCHIVE else ISSUE_HTML)
+
+    signal = run_refresh(store, respond).signals[0]
+    payload = {"signal_id": signal.id, "classification": "pattern"}
+    path = "/api/classifications"
+    conflict = api.post(path, json={**payload, "expected_title": "An older title"})
+    assert conflict.status_code == 409
+    assert "reference_classification" not in conflict.json()
+
+    matched = api.post(path, json={**payload, "expected_title": signal.title})
+    legacy = api.post(path, json=payload)
+    assert matched.status_code == legacy.status_code == 200
+    assert matched.json() == legacy.json()
+
+
 def test_classifications_reject_unknown_signal_or_invalid_choice(api):
     payload = {"signal_id": "missing", "classification": "pattern"}
     assert api.post("/api/classifications", json=payload).status_code == 404

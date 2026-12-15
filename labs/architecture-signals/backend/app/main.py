@@ -58,6 +58,8 @@ def classify(request: LearnerClassificationRequest) -> LearnerClassificationResu
     signal = store.get_signal(request.signal_id)
     if signal is None:
         raise HTTPException(status_code=404, detail="Signal not found")
+    if request.expected_title is not None and request.expected_title != signal.title:
+        raise HTTPException(status_code=409, detail="Signal title changed")
     return compare_classification(signal.id, request.classification, signal.title)
 
 

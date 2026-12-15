@@ -31,6 +31,7 @@ class RefreshResult(BaseModel):
 class LearnerClassificationRequest(BaseModel):
     signal_id: str
     classification: Literal["pattern", "tradeoff", "hype"]
+    expected_title: str | None = None
 
 
 class LearnerClassificationResult(BaseModel):
