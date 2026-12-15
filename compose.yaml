@@ -11,12 +11,6 @@ services:
       timeout: 2s
       retries: 10
       start_period: 10s
-    depends_on:
-      indexes: { condition: service_healthy }
-      ai-architecture: { condition: service_healthy }
-      cache: { condition: service_healthy }
-      harness-signals: { condition: service_healthy }
-      architecture-signals: { condition: service_healthy }
 
   indexes:
     build: ./labs/indexes
