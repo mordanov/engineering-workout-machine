@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "id": "learn-harness-engineering",
+      "name": "Learn Harness Engineering",
+      "url": "https://walkinglabs.github.io/learn-harness-engineering/en/",
+      "kind": "html-links"
+    }
+  ],
+  "allow_hosts": [
+    "walkinglabs.github.io"
+  ],
+  "connect_timeout_seconds": 5,
+  "read_timeout_seconds": 10,
+  "max_items_per_source": 30
+}
