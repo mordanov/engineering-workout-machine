@@ -1,0 +1,19 @@
+<!doctype html>
+<html>
+  <body>
+    <p>Body text outside a link must not become a signal.</p>
+    <script>document.write('<a href="/hidden">Script link</a>')</script>
+    <a href="  lessons/context/  ">
+      Agent   <strong>context</strong>
+      and <script>ignoreMe()</script> verification
+    </a>
+    <a href="https://WALKINGLABS.github.io:443/learn-harness-engineering/en/lessons/context/">Duplicate</a>
+    <a href="https://outside.example/articles">External article</a>
+    <a href="https://[invalid">Malformed host</a>
+    <a href="https://walkinglabs.github.io:bad/port">Malformed port</a>
+    <a href="">Empty href</a>
+    <a href="/no-title">   </a>
+    <a>Missing href</a>
+    <a href="/debug/">Debugging &amp; observability</a>
+  </body>
+</html>

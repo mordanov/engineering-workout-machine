@@ -1,6 +1,17 @@
+from datetime import UTC, datetime
 from typing import Literal
 
 from pydantic import BaseModel, HttpUrl
+
+
+def parse_timestamp(value: str, field: str = "fetched_at") -> datetime:
+    if not isinstance(value, str) or value[10:11] not in ("T", "t", " "):
+        raise ValueError(f"{field} must be an ISO timestamp")
+    try:
+        timestamp = datetime.fromisoformat(value)
+    except ValueError as exc:
+        raise ValueError(f"{field} must be an ISO timestamp") from exc
+    return timestamp if timestamp.tzinfo else timestamp.replace(tzinfo=UTC)
 
 
 class Signal(BaseModel):
