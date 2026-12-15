@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl
 
 
 class ArchitectureSignal(BaseModel):
@@ -13,6 +13,13 @@ class ArchitectureSignal(BaseModel):
     fetched_at: str
     topics: list[str]
     categorization_confidence: float
+
+
+class SourceStatus(BaseModel):
+    state: Literal["fresh", "stale", "unavailable"]
+    fetched_at: str | None
+    error: str | None = None
+    warning_count: int = Field(default=0, ge=0)
 
 
 class LearnerClassificationRequest(BaseModel):
